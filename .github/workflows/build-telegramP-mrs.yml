@@ -18,10 +18,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download mihomo
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r .tag_name)
+          set -euo pipefail
+          TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r .tag_name)
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then
+            TAG=$(curl -sI https://github.com/MetaCubeX/mihomo/releases/latest | grep -i '^location:' | sed 's/.*tag\///;s/\r//')
+          fi
           echo "mihomo $TAG"
-          curl -sL -o mihomo.gz "https://github.com/MetaCubeX/mihomo/releases/download/${TAG}/mihomo-linux-amd64-${TAG}.gz"
+          curl -fsSL -o mihomo.gz "https://github.com/MetaCubeX/mihomo/releases/download/${TAG}/mihomo-linux-amd64-${TAG}.gz"
           gunzip mihomo.gz
           chmod +x mihomo
           ./mihomo -v
