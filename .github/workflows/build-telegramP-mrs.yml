@@ -1,0 +1,42 @@
+name: Build telegramP.mrs
+
+on:
+  push:
+    paths:
+      - telegramP.yaml
+      - .github/workflows/build-telegramP-mrs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download mihomo
+        run: |
+          TAG=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r .tag_name)
+          echo "mihomo $TAG"
+          curl -sL -o mihomo.gz "https://github.com/MetaCubeX/mihomo/releases/download/${TAG}/mihomo-linux-amd64-${TAG}.gz"
+          gunzip mihomo.gz
+          chmod +x mihomo
+          ./mihomo -v
+
+      - name: Convert telegramP.yaml to telegramP.mrs
+        run: ./mihomo convert-ruleset ipcidr yaml telegramP.yaml telegramP.mrs
+
+      - name: Commit telegramP.mrs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add telegramP.mrs
+          if git diff --cached --quiet; then
+            echo "telegramP.mrs unchanged"
+          else
+            git commit -m "Build telegramP.mrs from telegramP.yaml"
+            git push
+          fi
