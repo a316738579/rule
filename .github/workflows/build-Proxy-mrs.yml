@@ -1,0 +1,48 @@
+name: Build Proxy.mrs
+
+on:
+  push:
+    paths:
+      - Proxy.list
+      - .github/workflows/build-Proxy-mrs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download mihomo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | jq -r .tag_name)
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then
+            TAG=$(curl -sI https://github.com/MetaCubeX/mihomo/releases/latest | grep -i '^location:' | sed 's/.*tag\///;s/\r//')
+          fi
+          echo "mihomo $TAG"
+          curl -fsSL -o mihomo.gz "https://github.com/MetaCubeX/mihomo/releases/download/${TAG}/mihomo-linux-amd64-${TAG}.gz"
+          gunzip mihomo.gz
+          chmod +x mihomo
+          ./mihomo -v
+
+      - name: Convert Proxy.list to Proxy.mrs
+        run: ./mihomo convert-ruleset domain text Proxy.list Proxy.mrs
+
+      - name: Commit Proxy.mrs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Proxy.mrs
+          if git diff --cached --quiet; then
+            echo "Proxy.mrs unchanged"
+          else
+            git commit -m "Build Proxy.mrs from Proxy.list"
+            git push
+          fi
